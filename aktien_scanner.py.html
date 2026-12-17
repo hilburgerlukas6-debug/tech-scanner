@@ -1,0 +1,456 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=claude:viewport-fit-sides content=cover><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}</style><style>.md-table{overflow-x:auto}@media print{.md-table{overflow-x:visible}}</style><style>:root{color-scheme:light dark;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}}:root[data-theme="dark"]{color-scheme:dark;--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}:root[data-theme="light"]{color-scheme:light}@media print{:root,:root[data-theme="dark"]{color-scheme:light;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}}body{background:var(--md-bg);color:var(--md-text);max-width:720px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:10px;font:14px/1.55 -apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif;overflow-wrap:break-word}body>:first-child{margin-top:0}h1,h2,h3,h4,h5,h6{margin:6px 0 0;line-height:1.25;font-weight:600;text-wrap:balance}h1{font-size:1.35em}h2{font-size:1.15em;color:var(--md-muted)}h3,h4,h5,h6{font-size:1em}p,ul,ol,blockquote,table,pre,hr{margin:0}strong{font-weight:600}a{color:var(--md-link);text-decoration:none}a:hover{text-decoration:underline}ul,ol{display:flex;flex-direction:column;gap:6px;padding-inline-start:22px}ul{list-style:disc}ol{list-style:decimal}li[dir]{text-align:start}:is(li,td,th)>*+:is(p,ul,ol,blockquote){margin-top:6px}blockquote{display:flex;flex-direction:column;gap:10px;border-inline-start:2px solid var(--md-rule);padding-inline-start:10px;color:var(--md-muted)}:not(pre)>code{background:var(--md-fill);padding:1px 3px;border-radius:4px;font:.92em 'SF Mono',ui-monospace,Menlo,Consolas,monospace}a>code{background:none;color:inherit}pre{background:var(--md-fill);padding:10px 12px;border-radius:6px;overflow-x:auto;font:12px/1.5 'SF Mono',ui-monospace,Menlo,Consolas,monospace;margin-block:4px}pre code{background:none;padding:0;font:inherit}[dir=rtl] pre{direction:ltr;text-align:left}[dir=rtl] code{direction:ltr;unicode-bidi:isolate}table{width:100%;border-collapse:separate;border-spacing:2px;font:inherit}th,td{padding:6px 8px;border-radius:3px;text-align:start;vertical-align:top}th{background:var(--md-fill-strong);font-weight:600}td{background:var(--md-fill)}:is(th,td) :not(pre)>code{background:transparent}hr{border:0;border-top:1px solid var(--md-rule-strong);margin-block:10px}img{max-width:100%;height:auto;border-radius:4px}</style>
+<meta name="claude:report-ref" content="c1145120-70d6-8867-abec-1dbf5d2dff89"><title>aktien_scanner.py</title></head><body>
+<pre><code>#!/usr/bin/env python3
+&#34;&#34;&#34;
+Aktien- &amp; ETF-Scanner
+=====================
+Ruft alle 10 Minuten Kurse von Yahoo Finance ab und bewertet jeden Wert mit
+technischen Indikatoren: Trend, Momentum, VWAP und relatives Volumen.
+Ausgabe: Long-/Short-Tendenz mit Score (-100 bis +100), Stärke, Volumen-Ranking
+und Stop-/Zielvorschlag auf Basis der Schwankungsbreite (ATR).
+
+WICHTIG: Das ist ein Analyse-Werkzeug, keine Anlageberatung. Technische Signale
+liegen oft daneben. Yahoo-Daten sind teils ~15 Minuten verzögert.
+
+Installation (einmalig):
+    pip install yfinance pandas numpy
+
+Start:
+    python aktien_scanner.py            # läuft dauerhaft, alle 10 Minuten
+    python aktien_scanner.py --einmal   # nur ein Durchlauf
+
+Telegram (optional): Bot bei @BotFather anlegen, Token und Chat-ID unten
+eintragen. Dann kommt eine Nachricht, sobald ein Wert ein STARKES Signal bekommt.
+&#34;&#34;&#34;
+
+import argparse
+import csv
+import json
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime
+
+import numpy as np
+import pandas as pd
+
+# ---------------------------------------------------------------------------
+# EINSTELLUNGEN – hier anpassen
+# ---------------------------------------------------------------------------
+
+WATCHLIST = {
+    # KI &amp; Chips
+    &#34;NVDA&#34;: &#34;Nvidia&#34;, &#34;AMD&#34;: &#34;AMD&#34;, &#34;AVGO&#34;: &#34;Broadcom&#34;, &#34;TSM&#34;: &#34;TSMC&#34;,
+    &#34;ASML&#34;: &#34;ASML&#34;, &#34;ARM&#34;: &#34;Arm&#34;, &#34;MU&#34;: &#34;Micron&#34;, &#34;PLTR&#34;: &#34;Palantir&#34;,
+    # Big Tech
+    &#34;MSFT&#34;: &#34;Microsoft&#34;, &#34;GOOGL&#34;: &#34;Alphabet&#34;, &#34;META&#34;: &#34;Meta&#34;, &#34;AMZN&#34;: &#34;Amazon&#34;,
+    &#34;AAPL&#34;: &#34;Apple&#34;, &#34;TSLA&#34;: &#34;Tesla&#34;, &#34;ORCL&#34;: &#34;Oracle&#34;,
+    # Deutsche Tech-Werte
+    &#34;SAP.DE&#34;: &#34;SAP&#34;, &#34;IFX.DE&#34;: &#34;Infineon&#34;,
+    # Tech-ETFs
+    &#34;QQQ&#34;: &#34;Nasdaq 100&#34;, &#34;SMH&#34;: &#34;Halbleiter-ETF&#34;,
+}
+
+INTERVALL_MINUTEN = 10
+
+# Ab welchem Score ein Signal gilt (Skala -100 … +100)
+SCHWELLE_SIGNAL = 35
+SCHWELLE_STARK = 60
+RVOL_BESTAETIGT = 1.2   # Volumen mind. 20 % über dem Üblichen zur selben Uhrzeit
+
+# Stop / Ziel als Vielfaches der durchschnittlichen Tagesschwankung (ATR)
+STOP_ATR = 1.5
+ZIEL_ATR = 3.0          # ergibt Chance-Risiko-Verhältnis 2:1
+
+# Auf GitHub kommen diese Werte aus den &#34;Secrets&#34; (nicht hier eintragen!)
+TELEGRAM_TOKEN = os.environ.get(&#34;TELEGRAM_TOKEN&#34;, &#34;&#34;)      # z. B. &#34;123456:ABC-DEF...&#34;
+TELEGRAM_CHAT_ID = os.environ.get(&#34;TELEGRAM_CHAT_ID&#34;, &#34;&#34;)  # z. B. &#34;987654321&#34;
+# Testmodus: Nachricht auch schicken, wenn die Börsen geschlossen sind
+TESTMODUS = os.environ.get(&#34;SCANNER_TEST&#34;, &#34;&#34;) == &#34;1&#34;
+
+# True  = nach JEDEM Durchlauf (alle 10 Min.) eine Übersicht aufs Handy
+# False = nur melden, wenn ein neues STARKES Signal auftaucht
+TELEGRAM_JEDES_MAL = True
+
+LOG_DATEI = &#34;signale_log.csv&#34;
+
+# ---------------------------------------------------------------------------
+# Hilfsfunktionen
+# ---------------------------------------------------------------------------
+
+if os.name == &#34;nt&#34;:
+    os.system(&#34;&#34;)  # ANSI-Farben im Windows-Terminal aktivieren
+
+GRUEN, ROT, GELB, GRAU, FETT, RESET = (
+    &#34;\033[92m&#34;, &#34;\033[91m&#34;, &#34;\033[93m&#34;, &#34;\033[90m&#34;, &#34;\033[1m&#34;, &#34;\033[0m&#34;)
+
+
+def boerse_tz(ticker: str) -&gt; str:
+    return &#34;Europe/Berlin&#34; if ticker.endswith(&#34;.DE&#34;) else &#34;America/New_York&#34;
+
+
+def waehrung(ticker: str) -&gt; str:
+    return &#34;EUR&#34; if ticker.endswith(&#34;.DE&#34;) else &#34;USD&#34;
+
+
+def ema(s: pd.Series, n: int) -&gt; pd.Series:
+    return s.ewm(span=n, adjust=False).mean()
+
+
+def rsi(s: pd.Series, n: int = 14) -&gt; pd.Series:
+    diff = s.diff()
+    auf = diff.clip(lower=0).ewm(alpha=1 / n, adjust=False).mean()
+    ab = (-diff.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
+    rs = auf / ab.replace(0, np.nan)
+    return (100 - 100 / (1 + rs)).fillna(50)
+
+
+def atr(df: pd.DataFrame, n: int = 14) -&gt; float:
+    vorher = df[&#34;Close&#34;].shift(1)
+    tr = pd.concat([df[&#34;High&#34;] - df[&#34;Low&#34;],
+                    (df[&#34;High&#34;] - vorher).abs(),
+                    (df[&#34;Low&#34;] - vorher).abs()], axis=1).max(axis=1)
+    return float(tr.rolling(n).mean().iloc[-1])
+
+
+def clamp(x: float, lo: float = -1.0, hi: float = 1.0) -&gt; float:
+    return max(lo, min(hi, x))
+
+
+# ---------------------------------------------------------------------------
+# Daten laden
+# ---------------------------------------------------------------------------
+
+def _pro_ticker(daten: pd.DataFrame, tickers: list) -&gt; dict:
+    &#34;&#34;&#34;Zerlegt den yfinance-Download in ein DataFrame pro Ticker.&#34;&#34;&#34;
+    ergebnis = {}
+    if daten is None or daten.empty:
+        return ergebnis
+    if isinstance(daten.columns, pd.MultiIndex):
+        for t in tickers:
+            if t in daten.columns.get_level_values(0):
+                df = daten[t].dropna(how=&#34;all&#34;)
+                if not df.empty:
+                    ergebnis[t] = df
+    elif len(tickers) == 1:
+        ergebnis[tickers[0]] = daten.dropna(how=&#34;all&#34;)
+    return ergebnis
+
+
+def lade_daten(tickers: list):
+    try:
+        import yfinance as yf
+    except ImportError:
+        sys.exit(&#34;yfinance fehlt. Bitte installieren:  pip install yfinance pandas numpy&#34;)
+
+    gemeinsam = dict(group_by=&#34;ticker&#34;, auto_adjust=True, progress=False, threads=True)
+    intraday = yf.download(tickers, period=&#34;5d&#34;, interval=&#34;5m&#34;, prepost=False, **gemeinsam)
+    taeglich = yf.download(tickers, period=&#34;1y&#34;, interval=&#34;1d&#34;, **gemeinsam)
+    fx = yf.download(&#34;EURUSD=X&#34;, period=&#34;5d&#34;, interval=&#34;1d&#34;, auto_adjust=True, progress=False)
+    try:
+        eurusd = float(fx[&#34;Close&#34;].dropna().iloc[-1].squeeze())
+    except Exception:
+        eurusd = 1.0
+    return _pro_ticker(intraday, tickers), _pro_ticker(taeglich, tickers), eurusd
+
+
+# ---------------------------------------------------------------------------
+# Analyse
+# ---------------------------------------------------------------------------
+
+def analysiere(ticker: str, intra: pd.DataFrame, tag: pd.DataFrame, eurusd: float):
+    if len(tag) &lt; 60 or len(intra) &lt; 30:
+        return None
+
+    # Zeitzone der Börse, damit &#34;heute&#34; richtig erkannt wird
+    intra = intra.copy()
+    if intra.index.tz is not None:
+        intra.index = intra.index.tz_convert(boerse_tz(ticker))
+    intra = intra[intra[&#34;Volume&#34;].fillna(0) &gt; 0]
+    if len(intra) &lt; 30:
+        return None
+
+    kurs = float(intra[&#34;Close&#34;].iloc[-1])
+    letzter_bar = intra.index[-1]
+    tage = intra.index.normalize()
+    heute_maske = tage == tage[-1]
+    heute = intra[heute_maske]
+
+    # --- Tages-Trend -------------------------------------------------------
+    sma50 = float(tag[&#34;Close&#34;].rolling(50).mean().iloc[-1])
+    sma200_serie = tag[&#34;Close&#34;].rolling(200).mean()
+    sma200 = float(sma200_serie.iloc[-1]) if not np.isnan(sma200_serie.iloc[-1]) else np.nan
+    t_trend = 0.5 * (1 if kurs &gt; sma50 else -1)
+    if not np.isnan(sma200):
+        t_trend += 0.5 * (1 if sma50 &gt; sma200 else -1)
+    else:
+        t_trend *= 2
+
+    # --- Intraday: EMA-Kreuz, MACD, RSI --------------------------------------
+    c = intra[&#34;Close&#34;]
+    ema9, ema21 = ema(c, 9), ema(c, 21)
+    abstand = (ema9.iloc[-1] - ema21.iloc[-1]) / kurs * 100
+    t_ema = clamp(abstand / 0.3)  # 0,3 % Abstand = volles Signal
+
+    macd = ema(c, 12) - ema(c, 26)
+    hist = macd - ema(macd, 9)
+    h_jetzt, h_vorher = hist.iloc[-1], hist.iloc[-4]
+    t_macd = (0.6 if h_jetzt &gt; 0 else -0.6) + (0.4 if h_jetzt &gt; h_vorher else -0.4)
+
+    r = float(rsi(c).iloc[-1])
+    if r &gt;= 75 or r &lt;= 25:
+        t_rsi = 0.0  # überdehnt -&gt; kein Rückenwind mehr
+    else:
+        t_rsi = clamp((r - 50) / 20)
+
+    # --- VWAP (heute) ------------------------------------------------------
+    typ = (heute[&#34;High&#34;] + heute[&#34;Low&#34;] + heute[&#34;Close&#34;]) / 3
+    vwap = float((typ * heute[&#34;Volume&#34;]).sum() / heute[&#34;Volume&#34;].sum())
+    atr_tag = atr(tag)
+    t_vwap = clamp((kurs - vwap) / (0.25 * atr_tag)) if atr_tag &gt; 0 else 0.0
+
+    # --- Tagesveränderung ----------------------------------------------------
+    vortag = tag[tag.index.normalize().date &lt; letzter_bar.date()] if hasattr(tag.index, &#34;normalize&#34;) else tag
+    vorschluss = float(vortag[&#34;Close&#34;].iloc[-1]) if len(vortag) else float(tag[&#34;Close&#34;].iloc[-2])
+    veraenderung = (kurs / vorschluss - 1) * 100
+    t_tag = clamp((kurs - vorschluss) / (0.5 * atr_tag)) if atr_tag &gt; 0 else 0.0
+
+    # --- Relatives Volumen (heute bis jetzt vs. gleiche Uhrzeit an Vortagen) -
+    uhrzeit = letzter_bar.time()
+    vol_heute = float(heute[&#34;Volume&#34;].sum())
+    vergleich = []
+    for d in pd.unique(tage[~heute_maske]):
+        tag_df = intra[(tage == d) &amp; (intra.index.time &lt;= uhrzeit)]
+        if len(tag_df):
+            vergleich.append(float(tag_df[&#34;Volume&#34;].sum()))
+    rvol = vol_heute / np.mean(vergleich) if vergleich and np.mean(vergleich) &gt; 0 else np.nan
+
+    umsatz = float((heute[&#34;Close&#34;] * heute[&#34;Volume&#34;]).sum())
+    umsatz_eur = umsatz if waehrung(ticker) == &#34;EUR&#34; else umsatz / eurusd
+
+    # --- Gesamtscore ---------------------------------------------------------
+    score = (25 * t_trend + 20 * t_ema + 15 * t_vwap + 15 * t_macd
+             + 15 * t_rsi + 10 * t_tag)
+    score = round(score)
+
+    if score &gt;= SCHWELLE_SIGNAL:
+        richtung = &#34;LONG&#34;
+    elif score &lt;= -SCHWELLE_SIGNAL:
+        richtung = &#34;SHORT&#34;
+    else:
+        richtung = &#34;NEUTRAL&#34;
+
+    vol_ok = not np.isnan(rvol) and rvol &gt;= RVOL_BESTAETIGT
+    if richtung == &#34;NEUTRAL&#34;:
+        staerke = &#34;–&#34;
+    elif abs(score) &gt;= SCHWELLE_STARK and vol_ok:
+        staerke = &#34;STARK&#34;
+    elif vol_ok:
+        staerke = &#34;mittel&#34;
+    else:
+        staerke = &#34;schwach&#34;  # Richtung da, aber ohne Volumen
+
+    hinweise = []
+    if r &gt;= 75: hinweise.append(&#34;überkauft&#34;)
+    if r &lt;= 25: hinweise.append(&#34;überverkauft&#34;)
+    if not np.isnan(rvol) and rvol &gt;= 2: hinweise.append(f&#34;Volumen x{rvol:.1f}&#34;)
+    if richtung == &#34;LONG&#34; and kurs &lt; vwap: hinweise.append(&#34;unter VWAP&#34;)
+    if richtung == &#34;SHORT&#34; and kurs &gt; vwap: hinweise.append(&#34;über VWAP&#34;)
+    if abs(veraenderung) &gt; 2 * atr_tag / vorschluss * 100: hinweise.append(&#34;großer Tagesmove&#34;)
+
+    stop = ziel = np.nan
+    if richtung == &#34;LONG&#34;:
+        stop, ziel = kurs - STOP_ATR * atr_tag, kurs + ZIEL_ATR * atr_tag
+    elif richtung == &#34;SHORT&#34;:
+        stop, ziel = kurs + STOP_ATR * atr_tag, kurs - ZIEL_ATR * atr_tag
+
+    alter_min = (pd.Timestamp.now(tz=letzter_bar.tz) - letzter_bar).total_seconds() / 60 \
+        if letzter_bar.tz is not None else 0
+    offen = alter_min &lt; 30
+
+    return {
+        &#34;ticker&#34;: ticker, &#34;name&#34;: WATCHLIST.get(ticker, ticker), &#34;kurs&#34;: kurs,
+        &#34;waehrung&#34;: waehrung(ticker), &#34;veraenderung&#34;: veraenderung, &#34;score&#34;: score,
+        &#34;richtung&#34;: richtung, &#34;staerke&#34;: staerke, &#34;rsi&#34;: r, &#34;rvol&#34;: rvol,
+        &#34;umsatz_eur&#34;: umsatz_eur, &#34;vwap&#34;: vwap, &#34;stop&#34;: stop, &#34;ziel&#34;: ziel,
+        &#34;hinweise&#34;: &#34;, &#34;.join(hinweise), &#34;offen&#34;: offen,
+        &#34;stand&#34;: letzter_bar.strftime(&#34;%d.%m. %H:%M&#34;),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Ausgabe
+# ---------------------------------------------------------------------------
+
+def fmt_geld(x: float) -&gt; str:
+    if x &gt;= 1e9: return f&#34;{x / 1e9:.1f} Mrd&#34;
+    if x &gt;= 1e6: return f&#34;{x / 1e6:.0f} Mio&#34;
+    return f&#34;{x / 1e3:.0f} Tsd&#34;
+
+
+def zeige(ergebnisse: list):
+    jetzt = datetime.now().strftime(&#34;%d.%m.%Y %H:%M&#34;)
+    print(f&#34;\n{FETT}=== Scanner {jetzt} – {len(ergebnisse)} Werte ==={RESET}&#34;)
+    kopf = (f&#34;{&#39;Name&#39;:&lt;16}{&#39;Kurs&#39;:&gt;10} {&#39;Tag%&#39;:&gt;6} {&#39;Score&#39;:&gt;6}  {&#39;Signal&#39;:&lt;8}&#34;
+            f&#34;{&#39;Stärke&#39;:&lt;8}{&#39;RSI&#39;:&gt;4} {&#39;RVol&#39;:&gt;5} {&#39;Stop&#39;:&gt;9} {&#39;Ziel&#39;:&gt;9}  Hinweise&#34;)
+    print(kopf)
+    print(&#34;-&#34; * len(kopf))
+    for e in sorted(ergebnisse, key=lambda e: -e[&#34;score&#34;]):
+        farbe = GRUEN if e[&#34;richtung&#34;] == &#34;LONG&#34; else ROT if e[&#34;richtung&#34;] == &#34;SHORT&#34; else GRAU
+        stark = FETT if e[&#34;staerke&#34;] == &#34;STARK&#34; else &#34;&#34;
+        geschl = f&#34; {GRAU}(geschl. {e[&#39;stand&#39;]}){RESET}&#34; if not e[&#34;offen&#34;] else &#34;&#34;
+        rvol = f&#34;{e[&#39;rvol&#39;]:.1f}&#34; if not np.isnan(e[&#34;rvol&#34;]) else &#34;–&#34;
+        stop = f&#34;{e[&#39;stop&#39;]:.2f}&#34; if not np.isnan(e[&#34;stop&#34;]) else &#34;–&#34;
+        ziel = f&#34;{e[&#39;ziel&#39;]:.2f}&#34; if not np.isnan(e[&#34;ziel&#34;]) else &#34;–&#34;
+        print(f&#34;{e[&#39;name&#39;][:15]:&lt;16}{e[&#39;kurs&#39;]:&gt;10.2f} {e[&#39;veraenderung&#39;]:&gt;+6.2f} &#34;
+              f&#34;{farbe}{stark}{e[&#39;score&#39;]:&gt;+6}  {e[&#39;richtung&#39;]:&lt;8}{e[&#39;staerke&#39;]:&lt;8}{RESET}&#34;
+              f&#34;{e[&#39;rsi&#39;]:&gt;4.0f} {rvol:&gt;5} {stop:&gt;9} {ziel:&gt;9}  {e[&#39;hinweise&#39;]}{geschl}&#34;)
+
+    print(f&#34;\n{FETT}Meistes Volumen heute (Umsatz in EUR):{RESET}&#34;)
+    for e in sorted(ergebnisse, key=lambda e: -e[&#34;umsatz_eur&#34;])[:5]:
+        print(f&#34;  {e[&#39;name&#39;]:&lt;16}{fmt_geld(e[&#39;umsatz_eur&#39;]):&gt;10}&#34;)
+
+    print(f&#34;\n{FETT}Ungewöhnlich hohes Volumen (vs. gleiche Uhrzeit an Vortagen):{RESET}&#34;)
+    hoch = [e for e in ergebnisse if not np.isnan(e[&#34;rvol&#34;])]
+    for e in sorted(hoch, key=lambda e: -e[&#34;rvol&#34;])[:5]:
+        print(f&#34;  {e[&#39;name&#39;]:&lt;16} x{e[&#39;rvol&#39;]:.1f}   {e[&#39;richtung&#39;]} ({e[&#39;score&#39;]:+})&#34;)
+
+    starke = [e for e in ergebnisse if e[&#34;staerke&#34;] == &#34;STARK&#34; and e[&#34;offen&#34;]]
+    print(f&#34;\n{FETT}Lohnt einen genaueren Blick:{RESET}&#34;)
+    if starke:
+        for e in starke:
+            crv = ZIEL_ATR / STOP_ATR
+            print(f&#34;  {GELB}{e[&#39;name&#39;]}: {e[&#39;richtung&#39;]} bei {e[&#39;kurs&#39;]:.2f} {e[&#39;waehrung&#39;]}, &#34;
+                  f&#34;Stop {e[&#39;stop&#39;]:.2f}, Ziel {e[&#39;ziel&#39;]:.2f} (CRV {crv:.0f}:1){RESET}&#34;)
+    else:
+        print(f&#34;  {GRAU}Gerade kein starkes Signal mit Volumenbestätigung.{RESET}&#34;)
+    print(f&#34;\n{GRAU}Keine Anlageberatung. Yahoo-Daten können ~15 Min. verzögert sein.{RESET}&#34;)
+
+
+def schreibe_log(ergebnisse: list):
+    neu = not os.path.exists(LOG_DATEI)
+    felder = [&#34;zeit&#34;, &#34;ticker&#34;, &#34;name&#34;, &#34;kurs&#34;, &#34;score&#34;, &#34;richtung&#34;, &#34;staerke&#34;, &#34;rsi&#34;, &#34;rvol&#34;]
+    with open(LOG_DATEI, &#34;a&#34;, newline=&#34;&#34;, encoding=&#34;utf-8&#34;) as f:
+        w = csv.DictWriter(f, fieldnames=felder, delimiter=&#34;;&#34;)
+        if neu:
+            w.writeheader()
+        zeit = datetime.now().strftime(&#34;%Y-%m-%d %H:%M&#34;)
+        for e in ergebnisse:
+            w.writerow({&#34;zeit&#34;: zeit, **{k: (round(e[k], 2) if isinstance(e[k], float) else e[k])
+                                         for k in felder[1:]}})
+
+
+def telegram(text: str):
+    if not (TELEGRAM_TOKEN and TELEGRAM_CHAT_ID):
+        return
+    url = f&#34;https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage&#34;
+    daten = urllib.parse.urlencode({&#34;chat_id&#34;: TELEGRAM_CHAT_ID, &#34;text&#34;: text}).encode()
+    try:
+        urllib.request.urlopen(url, data=daten, timeout=10)
+    except Exception as ex:
+        print(f&#34;{ROT}Telegram-Fehler: {ex}{RESET}&#34;)
+
+
+# Merkt sich die letzten Signale, damit Telegram nur bei NEUEN Signalen meldet
+_letzte_signale: dict = {}
+
+
+def telegram_uebersicht(ergebnisse: list):
+    &#34;&#34;&#34;Kompakte Übersicht fürs Handy – nur Werte, deren Börse gerade offen ist.&#34;&#34;&#34;
+    offen = ergebnisse if TESTMODUS else [e for e in ergebnisse if e[&#34;offen&#34;]]
+    if not offen:
+        return  # Börsen zu -&gt; keine Nachricht, kein Spam in der Nacht
+    try:
+        from zoneinfo import ZoneInfo
+        uhrzeit = datetime.now(ZoneInfo(&#34;Europe/Berlin&#34;)).strftime(&#34;%H:%M&#34;)
+    except Exception:
+        uhrzeit = datetime.now().strftime(&#34;%H:%M&#34;)
+    zeilen = [f&#34;📊 Tech-Scanner {uhrzeit}&#34; + (&#34; (TEST – Börse zu)&#34; if TESTMODUS else &#34;&#34;)]
+    for e in sorted(offen, key=lambda e: -e[&#34;score&#34;]):
+        symbol = &#34;🟢&#34; if e[&#34;richtung&#34;] == &#34;LONG&#34; else &#34;🔴&#34; if e[&#34;richtung&#34;] == &#34;SHORT&#34; else &#34;⚪&#34;
+        zusatz = &#34; ‼️&#34; if e[&#34;staerke&#34;] == &#34;STARK&#34; else &#34;&#34;
+        zeilen.append(f&#34;{symbol} {e[&#39;name&#39;]} {e[&#39;kurs&#39;]:.2f} ({e[&#39;veraenderung&#39;]:+.1f}%) &#34;
+                      f&#34;{e[&#39;richtung&#39;]} {e[&#39;score&#39;]:+}{zusatz}&#34;)
+    starke = [e for e in offen if e[&#34;staerke&#34;] == &#34;STARK&#34;]
+    if starke:
+        zeilen.append(&#34;\nStarke Signale:&#34;)
+        for e in starke:
+            zeilen.append(f&#34;{e[&#39;name&#39;]}: {e[&#39;richtung&#39;]} | Stop {e[&#39;stop&#39;]:.2f} | Ziel {e[&#39;ziel&#39;]:.2f}&#34;)
+    top = max(offen, key=lambda e: e[&#34;umsatz_eur&#34;])
+    zeilen.append(f&#34;\nMeistes Volumen: {top[&#39;name&#39;]} ({fmt_geld(top[&#39;umsatz_eur&#39;])} €)&#34;)
+    zeilen.append(&#34;Keine Anlageberatung.&#34;)
+    telegram(&#34;\n&#34;.join(zeilen))
+
+
+def melde_neue_signale(ergebnisse: list):
+    if TELEGRAM_JEDES_MAL:
+        telegram_uebersicht(ergebnisse)
+        return
+    for e in ergebnisse:
+        signal = (e[&#34;richtung&#34;], e[&#34;staerke&#34;])
+        alt = _letzte_signale.get(e[&#34;ticker&#34;])
+        _letzte_signale[e[&#34;ticker&#34;]] = signal
+        if e[&#34;staerke&#34;] == &#34;STARK&#34; and e[&#34;offen&#34;] and alt != signal:
+            telegram(f&#34;{&#39;🟢&#39; if e[&#39;richtung&#39;] == &#39;LONG&#39; else &#39;🔴&#39;} {e[&#39;name&#39;]} ({e[&#39;ticker&#39;]}): &#34;
+                     f&#34;{e[&#39;richtung&#39;]} STARK, Score {e[&#39;score&#39;]:+}\n&#34;
+                     f&#34;Kurs {e[&#39;kurs&#39;]:.2f} {e[&#39;waehrung&#39;]} | Stop {e[&#39;stop&#39;]:.2f} | Ziel {e[&#39;ziel&#39;]:.2f}\n&#34;
+                     f&#34;RSI {e[&#39;rsi&#39;]:.0f}, Volumen x{e[&#39;rvol&#39;]:.1f}&#34;)
+
+
+# ---------------------------------------------------------------------------
+# Hauptschleife
+# ---------------------------------------------------------------------------
+
+def durchlauf():
+    tickers = list(WATCHLIST)
+    print(f&#34;{GRAU}Lade Daten für {len(tickers)} Werte …{RESET}&#34;)
+    intra, tag, eurusd = lade_daten(tickers)
+    ergebnisse = []
+    for t in tickers:
+        if t not in intra or t not in tag:
+            continue
+        try:
+            e = analysiere(t, intra[t], tag[t], eurusd)
+            if e:
+                ergebnisse.append(e)
+        except Exception as ex:
+            print(f&#34;{GRAU}{t}: übersprungen ({ex}){RESET}&#34;)
+    if not ergebnisse:
+        print(f&#34;{ROT}Keine Daten erhalten – Internetverbindung prüfen.{RESET}&#34;)
+        return
+    zeige(ergebnisse)
+    schreibe_log(ergebnisse)
+    melde_neue_signale(ergebnisse)
+
+
+def main():
+    p = argparse.ArgumentParser(description=&#34;Aktien- &amp; ETF-Scanner&#34;)
+    p.add_argument(&#34;--einmal&#34;, action=&#34;store_true&#34;, help=&#34;nur einen Durchlauf machen&#34;)
+    args = p.parse_args()
+
+    if args.einmal:
+        durchlauf()
+        return
+    print(f&#34;Scanner läuft – alle {INTERVALL_MINUTEN} Minuten. Beenden mit Strg+C.&#34;)
+    while True:
+        try:
+            durchlauf()
+        except KeyboardInterrupt:
+            raise
+        except Exception as ex:
+            print(f&#34;{ROT}Fehler im Durchlauf: {ex}{RESET}&#34;)
+        # bis zur nächsten vollen 10-Minuten-Marke warten
+        jetzt = time.time()
+        intervall = INTERVALL_MINUTEN * 60
+        time.sleep(intervall - (jetzt % intervall) + 5)
+
+
+if __name__ == &#34;__main__&#34;:
+    try:
+        main()
+    except KeyboardInterrupt:
+        print(&#34;\nBeendet.&#34;)
+</code></pre>
+</body></html>
