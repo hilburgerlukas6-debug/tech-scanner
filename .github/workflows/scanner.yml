@@ -1,0 +1,34 @@
+name: Tech-Scanner
+
+on:
+  schedule:
+    - cron: "*/10 8-21 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dateien vorbereiten
+        run: |
+          python - <<'EOF'
+          import html, re, os
+          for name in ["aktien_scanner.py", "requirements.txt"]:
+              if os.path.exists(name + ".html"):
+                  s = open(name + ".html", encoding="utf-8").read()
+                  m = re.search(r"<code[^>]*>(.*?)</code>", s, re.S)
+                  s = m.group(1) if m else s
+                  s = html.unescape(re.sub(r"<[^>]+>", "", s))
+                  open(name, "w", encoding="utf-8").write(s)
+          EOF
+      - run: pip install -r requirements.txt
+      - run: python aktien_scanner.py --einmal
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SCANNER_TEST: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
