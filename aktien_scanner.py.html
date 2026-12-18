@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=claude:viewport-fit-sides content=cover><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}</style><style>.md-table{overflow-x:auto}@media print{.md-table{overflow-x:visible}}</style><style>:root{color-scheme:light dark;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}}:root[data-theme="dark"]{color-scheme:dark;--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}:root[data-theme="light"]{color-scheme:light}@media print{:root,:root[data-theme="dark"]{color-scheme:light;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}}body{background:var(--md-bg);color:var(--md-text);max-width:720px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:10px;font:14px/1.55 -apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif;overflow-wrap:break-word}body>:first-child{margin-top:0}h1,h2,h3,h4,h5,h6{margin:6px 0 0;line-height:1.25;font-weight:600;text-wrap:balance}h1{font-size:1.35em}h2{font-size:1.15em;color:var(--md-muted)}h3,h4,h5,h6{font-size:1em}p,ul,ol,blockquote,table,pre,hr{margin:0}strong{font-weight:600}a{color:var(--md-link);text-decoration:none}a:hover{text-decoration:underline}ul,ol{display:flex;flex-direction:column;gap:6px;padding-inline-start:22px}ul{list-style:disc}ol{list-style:decimal}li[dir]{text-align:start}:is(li,td,th)>*+:is(p,ul,ol,blockquote){margin-top:6px}blockquote{display:flex;flex-direction:column;gap:10px;border-inline-start:2px solid var(--md-rule);padding-inline-start:10px;color:var(--md-muted)}:not(pre)>code{background:var(--md-fill);padding:1px 3px;border-radius:4px;font:.92em 'SF Mono',ui-monospace,Menlo,Consolas,monospace}a>code{background:none;color:inherit}pre{background:var(--md-fill);padding:10px 12px;border-radius:6px;overflow-x:auto;font:12px/1.5 'SF Mono',ui-monospace,Menlo,Consolas,monospace;margin-block:4px}pre code{background:none;padding:0;font:inherit}[dir=rtl] pre{direction:ltr;text-align:left}[dir=rtl] code{direction:ltr;unicode-bidi:isolate}table{width:100%;border-collapse:separate;border-spacing:2px;font:inherit}th,td{padding:6px 8px;border-radius:3px;text-align:start;vertical-align:top}th{background:var(--md-fill-strong);font-weight:600}td{background:var(--md-fill)}:is(th,td) :not(pre)>code{background:transparent}hr{border:0;border-top:1px solid var(--md-rule-strong);margin-block:10px}img{max-width:100%;height:auto;border-radius:4px}</style>
-<meta name="claude:report-ref" content="59685a5c-0ffa-84de-add7-8438e342f9d3"><title>aktien_scanner.py</title></head><body>
+<meta name="claude:report-ref" content="68355eb7-ded3-8a14-b369-9f610ab98fb8"><title>aktien_scanner.py</title></head><body>
 <pre><code>#!/usr/bin/env python3
 &#34;&#34;&#34;
 Aktien- &amp; ETF-Scanner
@@ -146,7 +146,7 @@ def lade_daten(tickers: list):
         sys.exit(&#34;yfinance fehlt. Bitte installieren:  pip install yfinance pandas numpy&#34;)
 
     gemeinsam = dict(group_by=&#34;ticker&#34;, auto_adjust=True, progress=False, threads=True)
-    intraday = yf.download(tickers, period=&#34;5d&#34;, interval=&#34;5m&#34;, prepost=False, **gemeinsam)
+    intraday = yf.download(tickers, period=&#34;5d&#34;, interval=&#34;5m&#34;, prepost=True, **gemeinsam)
     taeglich = yf.download(tickers, period=&#34;1y&#34;, interval=&#34;1d&#34;, **gemeinsam)
     fx = yf.download(&#34;EURUSD=X&#34;, period=&#34;5d&#34;, interval=&#34;1d&#34;, auto_adjust=True, progress=False)
     try:
@@ -178,6 +178,20 @@ def analysiere(ticker: str, intra: pd.DataFrame, tag: pd.DataFrame, eurusd: floa
     heute_maske = tage == tage[-1]
     heute = intra[heute_maske]
 
+    # Handelsphase: US-Aktien haben vor 9:30 / nach 16:00 Uhr (New York) Vor- und Nachbörse
+    sitzung = &#34;regulär&#34;
+    if not ticker.endswith(&#34;.DE&#34;):
+        minuten = letzter_bar.hour * 60 + letzter_bar.minute
+        if minuten &lt; 9 * 60 + 30:
+            sitzung = &#34;vorbörslich&#34;
+        elif minuten &gt;= 16 * 60:
+            sitzung = &#34;nachbörslich&#34;
+        zeiten = heute.index.hour * 60 + heute.index.minute
+        regulaer = heute[(zeiten &gt;= 9 * 60 + 30) &amp; (zeiten &lt; 16 * 60)]
+        vwap_basis = regulaer if sitzung == &#34;regulär&#34; and len(regulaer) else heute
+    else:
+        vwap_basis = heute
+
     # --- Tages-Trend -------------------------------------------------------
     sma50 = float(tag[&#34;Close&#34;].rolling(50).mean().iloc[-1])
     sma200_serie = tag[&#34;Close&#34;].rolling(200).mean()
@@ -206,8 +220,8 @@ def analysiere(ticker: str, intra: pd.DataFrame, tag: pd.DataFrame, eurusd: floa
         t_rsi = clamp((r - 50) / 20)
 
     # --- VWAP (heute) ------------------------------------------------------
-    typ = (heute[&#34;High&#34;] + heute[&#34;Low&#34;] + heute[&#34;Close&#34;]) / 3
-    vwap = float((typ * heute[&#34;Volume&#34;]).sum() / heute[&#34;Volume&#34;].sum())
+    typ = (vwap_basis[&#34;High&#34;] + vwap_basis[&#34;Low&#34;] + vwap_basis[&#34;Close&#34;]) / 3
+    vwap = float((typ * vwap_basis[&#34;Volume&#34;]).sum() / vwap_basis[&#34;Volume&#34;].sum())
     atr_tag = atr(tag)
     t_vwap = clamp((kurs - vwap) / (0.25 * atr_tag)) if atr_tag &gt; 0 else 0.0
 
@@ -260,6 +274,34 @@ def analysiere(ticker: str, intra: pd.DataFrame, tag: pd.DataFrame, eurusd: floa
     if richtung == &#34;SHORT&#34; and kurs &gt; vwap: hinweise.append(&#34;über VWAP&#34;)
     if abs(veraenderung) &gt; 2 * atr_tag / vorschluss * 100: hinweise.append(&#34;großer Tagesmove&#34;)
 
+    # --- Einstiegs-Auslöser (strenger als das Trend-Signal) --------------------
+    # LONG: starker Aufwärtstrend + kleiner Rücksetzer an EMA21/VWAP + Kurs dreht
+    # wieder nach oben, nicht überkauft, nicht weit über dem VWAP (nicht hinterherlaufen),
+    # Volumen bestätigt, reguläre Handelszeit. SHORT spiegelbildlich.
+    # Stop knapp hinter dem Tief/Hoch der letzten 30 Minuten, Ziel = 2x Risiko.
+    einstieg = None
+    if sitzung == &#34;regulär&#34; and vol_ok and len(heute) &gt;= 6:
+        letzte = intra.iloc[-6:]
+        e9, e21 = float(ema9.iloc[-1]), float(ema21.iloc[-1])
+        if (score &gt;= SCHWELLE_STARK and 45 &lt;= r &lt;= 70
+                and 0 &lt;= kurs - vwap &lt;= 0.35 * atr_tag
+                and float(letzte[&#34;Low&#34;].min()) &lt;= max(e21, vwap) * 1.001
+                and kurs &gt; e9 and c.iloc[-1] &gt; c.iloc[-2]):
+            stop_e = float(letzte[&#34;Low&#34;].min()) - 0.1 * atr_tag
+            risiko = kurs - stop_e
+            if 0 &lt; risiko &lt;= atr_tag:
+                einstieg = {&#34;richtung&#34;: &#34;LONG&#34;, &#34;kurs&#34;: kurs, &#34;stop&#34;: stop_e,
+                            &#34;ziel&#34;: kurs + 2 * risiko}
+        elif (score &lt;= -SCHWELLE_STARK and 30 &lt;= r &lt;= 55
+                and 0 &lt;= vwap - kurs &lt;= 0.35 * atr_tag
+                and float(letzte[&#34;High&#34;].max()) &gt;= min(e21, vwap) * 0.999
+                and kurs &lt; e9 and c.iloc[-1] &lt; c.iloc[-2]):
+            stop_e = float(letzte[&#34;High&#34;].max()) + 0.1 * atr_tag
+            risiko = stop_e - kurs
+            if 0 &lt; risiko &lt;= atr_tag:
+                einstieg = {&#34;richtung&#34;: &#34;SHORT&#34;, &#34;kurs&#34;: kurs, &#34;stop&#34;: stop_e,
+                            &#34;ziel&#34;: kurs - 2 * risiko}
+
     stop = ziel = np.nan
     if richtung == &#34;LONG&#34;:
         stop, ziel = kurs - STOP_ATR * atr_tag, kurs + ZIEL_ATR * atr_tag
@@ -276,7 +318,7 @@ def analysiere(ticker: str, intra: pd.DataFrame, tag: pd.DataFrame, eurusd: floa
         &#34;richtung&#34;: richtung, &#34;staerke&#34;: staerke, &#34;rsi&#34;: r, &#34;rvol&#34;: rvol,
         &#34;umsatz_eur&#34;: umsatz_eur, &#34;vwap&#34;: vwap, &#34;stop&#34;: stop, &#34;ziel&#34;: ziel,
         &#34;hinweise&#34;: &#34;, &#34;.join(hinweise), &#34;offen&#34;: offen,
-        &#34;stand&#34;: letzter_bar.strftime(&#34;%d.%m. %H:%M&#34;),
+        &#34;stand&#34;: letzter_bar.strftime(&#34;%d.%m. %H:%M&#34;), &#34;sitzung&#34;: sitzung, &#34;einstieg&#34;: einstieg,
     }
 
 
@@ -300,7 +342,8 @@ def zeige(ergebnisse: list):
     for e in sorted(ergebnisse, key=lambda e: -e[&#34;score&#34;]):
         farbe = GRUEN if e[&#34;richtung&#34;] == &#34;LONG&#34; else ROT if e[&#34;richtung&#34;] == &#34;SHORT&#34; else GRAU
         stark = FETT if e[&#34;staerke&#34;] == &#34;STARK&#34; else &#34;&#34;
-        geschl = f&#34; {GRAU}(geschl. {e[&#39;stand&#39;]}){RESET}&#34; if not e[&#34;offen&#34;] else &#34;&#34;
+        geschl = f&#34; {GRAU}(geschl. {e[&#39;stand&#39;]}){RESET}&#34; if not e[&#34;offen&#34;] else \
+            (f&#34; {GELB}[{e[&#39;sitzung&#39;]}]{RESET}&#34; if e.get(&#34;sitzung&#34;, &#34;regulär&#34;) != &#34;regulär&#34; else &#34;&#34;)
         rvol = f&#34;{e[&#39;rvol&#39;]:.1f}&#34; if not np.isnan(e[&#34;rvol&#34;]) else &#34;–&#34;
         stop = f&#34;{e[&#39;stop&#39;]:.2f}&#34; if not np.isnan(e[&#34;stop&#34;]) else &#34;–&#34;
         ziel = f&#34;{e[&#39;ziel&#39;]:.2f}&#34; if not np.isnan(e[&#34;ziel&#34;]) else &#34;–&#34;
@@ -316,6 +359,16 @@ def zeige(ergebnisse: list):
     hoch = [e for e in ergebnisse if not np.isnan(e[&#34;rvol&#34;])]
     for e in sorted(hoch, key=lambda e: -e[&#34;rvol&#34;])[:5]:
         print(f&#34;  {e[&#39;name&#39;]:&lt;16} x{e[&#39;rvol&#39;]:.1f}   {e[&#39;richtung&#39;]} ({e[&#39;score&#39;]:+})&#34;)
+
+    einst = [e for e in ergebnisse if e.get(&#34;einstieg&#34;)]
+    print(f&#34;\n{FETT}Einstieg jetzt:{RESET}&#34;)
+    if einst:
+        for e in einst:
+            ei = e[&#34;einstieg&#34;]
+            print(f&#34;  {GELB}🎯 {ei[&#39;richtung&#39;]} {e[&#39;name&#39;]} bei {ei[&#39;kurs&#39;]:.2f}, &#34;
+                  f&#34;Stop {ei[&#39;stop&#39;]:.2f}, Ziel {ei[&#39;ziel&#39;]:.2f}{RESET}&#34;)
+    else:
+        print(f&#34;  {GRAU}Gerade kein Einstiegspunkt.{RESET}&#34;)
 
     starke = [e for e in ergebnisse if e[&#34;staerke&#34;] == &#34;STARK&#34; and e[&#34;offen&#34;]]
     print(f&#34;\n{FETT}Lohnt einen genaueren Blick:{RESET}&#34;)
@@ -380,32 +433,56 @@ def telegram_uebersicht(ergebnisse: list):
     telegram(&#34;\n&#34;.join(zeilen))
 
 
+def einstieg_text(e) -&gt; str:
+    ei = e[&#34;einstieg&#34;]
+    pfeil = &#34;🟢&#34; if ei[&#34;richtung&#34;] == &#34;LONG&#34; else &#34;🔴&#34;
+    stop_pct = (ei[&#34;stop&#34;] / ei[&#34;kurs&#34;] - 1) * 100
+    ziel_pct = (ei[&#34;ziel&#34;] / ei[&#34;kurs&#34;] - 1) * 100
+    return (f&#34;\n🎯 {pfeil} JETZT {ei[&#39;richtung&#39;]}: {e[&#39;name&#39;]} ({e[&#39;ticker&#39;]})\n&#34;
+            f&#34;Einstieg ca. {ei[&#39;kurs&#39;]:.2f} {e[&#39;waehrung&#39;]}\n&#34;
+            f&#34;Stop {ei[&#39;stop&#39;]:.2f} ({stop_pct:+.1f}%)\n&#34;
+            f&#34;Ziel {ei[&#39;ziel&#39;]:.2f} ({ziel_pct:+.1f}%)  | CRV 2:1\n&#34;
+            f&#34;Score {e[&#39;score&#39;]:+} | RSI {e[&#39;rsi&#39;]:.0f} | Volumen x{e[&#39;rvol&#39;]:.1f}&#34;)
+
+
 def melde_neue_signale(ergebnisse: list):
-    &#34;&#34;&#34;Meldet nur STARKE Signale, die vor 10 Minuten noch nicht stark waren.
-    &#39;Vorher&#39; wird aus denselben Daten ohne die letzten 10 Minuten berechnet,
-    deshalb braucht das Programm keinen Speicher zwischen den Laeufen.&#34;&#34;&#34;
+    &#34;&#34;&#34;Meldet (1) neue Einstiegs-Auslöser und (2) neue STARKE Signale.
+    &#39;Neu&#39; = vor 10 Minuten noch nicht da. Der Zustand von vor 10 Minuten wird
+    aus denselben Daten ohne die letzten 2 Kerzen berechnet, deshalb braucht
+    das Programm keinen Speicher zwischen den Läufen.&#34;&#34;&#34;
     if TELEGRAM_JEDES_MAL:
         telegram_uebersicht(ergebnisse)
         return
-    neu = []
+    einstiege, starke = [], []
     for e in ergebnisse:
-        if e[&#34;staerke&#34;] != &#34;STARK&#34;:
+        if not TESTMODUS and not e[&#34;offen&#34;]:
             continue
-        if not TESTMODUS and (not e[&#34;offen&#34;] or e.get(&#34;vorher&#34;) == (e[&#34;richtung&#34;], &#34;STARK&#34;)):
-            continue
-        neu.append(e)
-    if not neu:
+        ei = e.get(&#34;einstieg&#34;)
+        if ei and (TESTMODUS or e.get(&#34;vorher_einstieg&#34;) != ei[&#34;richtung&#34;]):
+            einstiege.append(e)
+        elif e[&#34;staerke&#34;] == &#34;STARK&#34; and (TESTMODUS or e.get(&#34;vorher&#34;) != (e[&#34;richtung&#34;], &#34;STARK&#34;)):
+            starke.append(e)
+    if not einstiege and not starke:
         return
-    zeilen = [&#34;⚡ Starkes Signal&#34; + (&#34; (TEST – Börse zu)&#34; if TESTMODUS else &#34;&#34;)]
-    for e in sorted(neu, key=lambda e: -abs(e[&#34;score&#34;])):
-        symbol = &#34;🟢&#34; if e[&#34;richtung&#34;] == &#34;LONG&#34; else &#34;🔴&#34;
-        zeilen.append(
-            f&#34;\n{symbol} {e[&#39;name&#39;]} ({e[&#39;ticker&#39;]}): {e[&#39;richtung&#39;]}, Score {e[&#39;score&#39;]:+}\n&#34;
-            f&#34;Kurs {e[&#39;kurs&#39;]:.2f} {e[&#39;waehrung&#39;]} ({e[&#39;veraenderung&#39;]:+.1f}%)\n&#34;
-            f&#34;Stop {e[&#39;stop&#39;]:.2f} | Ziel {e[&#39;ziel&#39;]:.2f}\n&#34;
-            f&#34;RSI {e[&#39;rsi&#39;]:.0f} | Volumen x{e[&#39;rvol&#39;]:.1f}&#34;
-            + (f&#34;\nHinweis: {e[&#39;hinweise&#39;]}&#34; if e[&#34;hinweise&#34;] else &#34;&#34;))
-    zeilen.append(&#34;\nKeine Anlageberatung.&#34;)
+    test = &#34; (TEST – Börse zu)&#34; if TESTMODUS else &#34;&#34;
+    zeilen = []
+    if einstiege:
+        zeilen.append(&#34;🎯 EINSTIEG&#34; + test)
+        for e in sorted(einstiege, key=lambda e: -abs(e[&#34;score&#34;])):
+            zeilen.append(einstieg_text(e))
+        zeilen.append(&#34;&#34;)
+    if starke:
+        zeilen.append(&#34;⚡ Starker Trend (noch kein Einstiegspunkt)&#34; + (&#34;&#34; if einstiege else test))
+        for e in sorted(starke, key=lambda e: -abs(e[&#34;score&#34;])):
+            symbol = &#34;🟢&#34; if e[&#34;richtung&#34;] == &#34;LONG&#34; else &#34;🔴&#34;
+            zeilen.append(
+                f&#34;\n{symbol} {e[&#39;name&#39;]} ({e[&#39;ticker&#39;]}): {e[&#39;richtung&#39;]}, Score {e[&#39;score&#39;]:+}&#34;
+                + (f&#34; ⏰ {e[&#39;sitzung&#39;].upper()} (wenig Volumen!)&#34; if e.get(&#34;sitzung&#34;, &#34;regulär&#34;) != &#34;regulär&#34; else &#34;&#34;)
+                + f&#34;\nKurs {e[&#39;kurs&#39;]:.2f} {e[&#39;waehrung&#39;]} ({e[&#39;veraenderung&#39;]:+.1f}%)&#34;
+                + f&#34; | RSI {e[&#39;rsi&#39;]:.0f} | Volumen x{e[&#39;rvol&#39;]:.1f}&#34;
+                + (f&#34;\nHinweis: {e[&#39;hinweise&#39;]}&#34; if e[&#34;hinweise&#34;] else &#34;&#34;))
+        zeilen.append(&#34;&#34;)
+    zeilen.append(&#34;Regelbasiertes Signal, keine Anlageberatung. Stop immer setzen.&#34;)
     telegram(&#34;\n&#34;.join(zeilen))
 
 
@@ -428,8 +505,10 @@ def durchlauf():
                 try:
                     v = analysiere(t, intra[t].iloc[:-2], tag[t], eurusd)
                     e[&#34;vorher&#34;] = (v[&#34;richtung&#34;], v[&#34;staerke&#34;]) if v else None
+                    e[&#34;vorher_einstieg&#34;] = v[&#34;einstieg&#34;][&#34;richtung&#34;] if v and v[&#34;einstieg&#34;] else None
                 except Exception:
                     e[&#34;vorher&#34;] = None
+                    e[&#34;vorher_einstieg&#34;] = None
                 ergebnisse.append(e)
         except Exception as ex:
             print(f&#34;{GRAU}{t}: übersprungen ({ex}){RESET}&#34;)
